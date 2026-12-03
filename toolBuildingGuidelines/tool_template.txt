@@ -1,0 +1,465 @@
+=====================================================================
+TOOL TEMPLATE: HOW TO BUILD AN INTUITION-FIRST STUDY TOOL
+=====================================================================
+
+WHO THIS IS FOR
+  An LLM (or person) asked to build an interactive study tool for a new
+  course or topic. It describes the CSCI 332 Study Lab, which students
+  found very effective, and sets the standard that new tools must meet.
+
+THE STANDARD IN ONE SENTENCE
+  A student who uses the tool should be able to solve the problems their
+  exam will actually ask, correctly and FAST, because they have built
+  intuition for why the method works and drilled it on an endless supply
+  of fresh, fair, exam-shaped problems.
+
+REFERENCE IMPLEMENTATION
+  study-tool/cs332-study-lab.html   the built single-file tool (open it)
+  study-tool/src/core.js            practice engine, timed exam, router
+  study-tool/src/graphlib.js        shared domain library (graphs)
+  study-tool/src/u01..u12_*.js      one file per unit
+  study-tool/build.sh               bundles src/ into the one HTML file
+  When in doubt, open the reference and copy its patterns.
+
+
+---------------------------------------------------------------------
+PART 1. PROCESS: DO THESE STEPS IN ORDER
+---------------------------------------------------------------------
+
+1. SURVEY THE COURSE MATERIALS BEFORE DESIGNING ANYTHING.
+   (No materials? See "IF THERE ARE NO COURSE MATERIALS" below.)
+   Read the exams, practice exams, quizzes, homework and handouts. They
+   matter more than the textbook. For every topic write down:
+     - the exact question formats (e.g. "give pre/post values",
+       "must / might / cannot exist", "select all valid orders",
+       "true or false, assume P != NP", "trace the algorithm, show the
+       table")
+     - the course's own terminology and framing (e.g. hospitals/students
+       instead of men/women in stable matching; a fixed "6 questions"
+       template for graph reductions; a 4-step method for DP)
+     - the conventions the grader expects (tie-breaking, alphabetical
+       order, indexing from 0 or 1, units of runtime)
+     - common traps that the materials warn about
+
+   IF THERE ARE NO COURSE MATERIALS (OR ONLY A TOPIC NAME):
+   Many tools will be built from scratch. Then you must construct what
+   the materials would have given you, and show it to the user before
+   building:
+     - Ask the user for whatever context exists: the course name and
+       level, the textbook or syllabus, the exam format (multiple choice,
+       written traces, proofs, short answer), the time per exam, and what
+       they find hardest. Use any partial material (a syllabus, one old
+       quiz, lecture slide titles) as an anchor.
+     - Build the topic list from the standard curriculum for that subject
+       and level (a widely used textbook's table of contents is a good
+       skeleton), ordered so prerequisites come first.
+     - Write your own "What gets asked" list for each topic: the question
+       formats a typical exam on that topic uses (compute/trace, decide
+       yes/no, identify/classify, find an example or counterexample,
+       choose the method, spot the error). Prefer formats that test the
+       core skill quickly and can be auto-checked.
+     - Choose terminology and conventions that are standard in the
+       field, and state them on screen, since there is no instructor
+       convention to match.
+     - Mark this clearly to the user: "No course materials were given;
+       the topics, question formats and conventions are my reconstruction
+       of a standard course. Correct anything that differs from yours."
+       Present the topic list AND the per-topic question formats for
+       confirmation in step 2.
+     - Hold the content to the same accuracy bar as everything else:
+       verify facts and answer keys by computing them (brute force,
+       reference implementations), not from memory.
+   Everything else in this document applies unchanged.
+
+2. CONFIRM THE TOPIC LIST WITH THE USER.
+   Report a short numbered list of topics and wait for confirmation.
+   Group topics by exam when possible (Exam 1 / Exam 2 / Final).
+
+3. ASK ABOUT GENUINE UNCERTAINTIES; DECIDE THE REST AND SAY SO.
+   If a convention is ambiguous (e.g. stack push order), choose one,
+   state it on screen in the problem text, and tell the user at the end
+   so they can ask for a change.
+
+4. BUILD THE SHARED ENGINE FIRST, THEN ONE UNIT AT A TIME.
+   After each unit: syntax check, run the headless generator test, fix,
+   then move on. Do not write all units and test at the end.
+
+5. VERIFY (Part 6) AND DELIVER ONE HTML FILE THAT WORKS OFFLINE.
+
+
+---------------------------------------------------------------------
+PART 2. STRUCTURE OF THE TOOL
+---------------------------------------------------------------------
+
+One self-contained HTML file (no server, no network needed), built from
+small source files. Sidebar navigation lists every unit grouped by exam,
+plus a Home page and a Timed Exam page.
+
+Every unit has exactly three tabs:
+
+  LEARN    - a compact, exam-focused cheat sheet (read in 3-5 minutes)
+  EXPLORE  - interactive visualizers that build intuition
+  PRACTICE - unlimited randomized, auto-checked problems in exam formats
+
+Plus two global pages:
+
+  HOME        - how to use the tool, per-unit progress, suggested loop:
+                Learn -> Explore -> Practice one type until fast ->
+                "Any type" -> Timed exam.
+  TIMED EXAM  - a mock exam mixing chosen units (details in Part 3.4).
+
+
+---------------------------------------------------------------------
+PART 3. THE LEARNING TECHNIQUES (THE CORE OF THIS DOCUMENT)
+---------------------------------------------------------------------
+
+3.1  LEARN TAB: TEACH THE FASTEST CORRECT METHOD, NOT THE TEXTBOOK
+
+  a) Open with a "What gets asked" box.
+     List the concrete question formats from real exams/homework for
+     this unit. The student should know immediately what they are
+     training for.
+
+  b) Give recipes, not essays.
+     Turn each skill into a short decision procedure the student can
+     execute under time pressure. Examples from the reference:
+       - Must/might/cannot (DFS): "If u is v's parent (tightest enclosing
+         interval) -> must. If u.post < v.pre -> cannot. Else -> might."
+       - Reduction direction (P vs NP): "A -> B means solve A using B.
+         Hardness flows forward, easiness flows backward."
+       - Picking a graph algorithm: a table mapping "the problem asks..."
+         to the algorithm and its runtime.
+
+  c) Use decision tables and side-by-side comparisons.
+     Tables beat paragraphs: edge type vs. interval picture vs. meaning;
+     Kruskal vs. Prim; P vs. NP vs. NP-hard vs. NP-complete.
+
+  d) Name the traps explicitly in a highlighted "warning" box.
+     e.g. "Even when the input is a graph, it may not be the graph you
+     want to search." "State runtime in the ORIGINAL input parameters."
+
+  e) Mirror the course's own terminology and templates exactly.
+     If the instructor grades against a template, show the template.
+
+3.2  EXPLORE TAB: MAKE THE INVISIBLE VISIBLE
+
+  Every unit needs 2-4 widgets. Each widget has a title and a one-line
+  description of what to watch for. Techniques that worked:
+
+  a) Steppers with Step / Run all / Reset / New random instance.
+     Each step prints a plain-language sentence saying WHAT happened and
+     WHY ("B->D: D already marked, so this is a back edge (cycle!)").
+     Used for: Gale-Shapley, DFS with pre/post clock, WFS with any bag,
+     Dijkstra relaxations, Kruskal/Prim, N-queens backtracking, DP
+     table filling.
+
+  b) Consistent color semantics across the whole tool.
+     e.g. yellow = in progress / on the stack, green = finished/correct,
+     red dashed = rejected/back edge, blue = tree edge. Never reuse a
+     color for a different meaning. Add letter labels where color alone
+     is ambiguous (R/B on edges) for colorblind users.
+
+  c) Multiple representations of the same state, shown together.
+     Graph + table + diagram: DFS shows the graph with pre/post labels,
+     the pre/post table, AND a parenthesis/interval diagram. Seeing the
+     same fact three ways is what builds intuition.
+
+  d) Side-by-side "same input, different rule" comparisons.
+     The same number maze under three rules (plain / alternate H-V /
+     moves mod 5) with state counts and answers; greedy vs. optimal DP
+     for coins; Kruskal vs. Prim on the same graph. Contrast teaches
+     what each rule changes.
+
+  e) Direct manipulation with live invariants.
+     Let the student click to build an answer and show every relevant
+     property updating live: clicking vertices into a set S shows
+     "independent? clique? vertex cover? is V-S a cover?" instantly;
+     a matching builder highlights blocking pairs as you edit.
+
+  f) Parameter sliders for growth and scale.
+     Growth-rate charts, recursion-tree sizes, doubling tables: drag n
+     and watch which term dominates.
+
+  g) "Click to change the question" interactivity.
+     Click a target vertex to see the widest path to it; click a start
+     vertex to recompute reachability.
+
+  h) Show the size of the hidden structure.
+     For state-space reductions, print "graph has 2n^2 = 50 vertices;
+     BFS visited 31 states". Students learn to count vertices/edges.
+
+3.3  PRACTICE TAB: INFINITE, FAIR, EXAM-SHAPED DRILLS
+
+  a) Randomize everything; never ship a fixed bank alone.
+     Each problem type is a generator function returning a fresh
+     instance. A "New problem" button (keyboard N) gives another. Fixed
+     concept banks (true/false facts) are fine as one type among many,
+     but every computational skill gets a generator.
+
+  b) Copy the exam's format exactly.
+     If the exam says "select all valid topological orders", generate
+     exactly that, with plausible invalid options (one swapped pair, a
+     missing vertex). If it says "trace and fill the table", ask for the
+     table.
+
+  c) Multi-part problems that scaffold the reasoning.
+     Parts open one at a time, in the order an expert thinks:
+       decide -> find a witness -> explain the recursion
+     e.g. "Is there a subset summing to T?" -> "Give one" -> "Which two
+     recursive calls?" Earlier parts set up later ones.
+
+  d) Immediate, specific feedback (in practice mode).
+     - Multiple choice LOCKS on the first click (mimics exam pressure;
+       makes stats honest). Show the correct answer on a miss.
+     - Text fields mark each wrong field red; the student may retry,
+       and retries are counted.
+     - Multi-select shows: green = correct, dashed green = missed,
+       red = wrongly selected.
+
+  e) Solutions that teach the method, not just the answer.
+     Every solution shows the work: the completed table, the highlighted
+     path, the interval diagram, the specific edge that violates the
+     order, the per-step relaxations. A wrong answer should end with the
+     student understanding the recipe.
+
+  f) Distractors built from real misconceptions.
+     Wrong options come from the mistakes students actually make: an
+     off-by-one recurrence, the wrong reduction direction, the answer
+     to a DIFFERENT scenario (vertices/edges of another reduction),
+     Theta(n^log_b a) when the root dominates. Never random noise.
+
+  g) Train speed explicitly.
+     A per-problem timer; per-type stats saved locally ("7/9 fully
+     correct, avg 41s when correct"); keyboard shortcuts (N = new,
+     1-9 = choose option, Enter = check). A type selector lets the
+     student drill one weak type, then switch to "Any type".
+
+  h) Forgiving input parsing.
+     Accept "none", "-1", "no path" for impossible answers; accept
+     letters with or without spaces/commas; accept groups in any order
+     ("AEF, CD, B" == "B, DC, EFA"); accept any valid answer when many
+     exist (any valid topological order, any subset that works) by
+     CHECKING the answer rather than comparing to one key. Always show
+     the expected format under the field.
+
+3.4  TIMED EXAM MODE: REHEARSE THE REAL THING
+
+  - Setup: unit checkboxes with presets (Exam 1 / Exam 2 / Everything),
+    number of problems (default 20), minutes (default 20).
+  - Draws problem types with maximum variety (cycle through shuffled
+    types before repeating).
+  - NO feedback during the exam. Answers lock silently ("Answer
+    recorded"). Auto-advance to the next unanswered problem. A numbered
+    navigator shows answered / partly answered / current.
+  - Countdown timer that turns red in the last minute; auto-grades at
+    zero. "Finish & grade" asks for confirmation if questions remain.
+  - Results: percentage of parts correct, problems fully correct, time
+    used, a per-unit breakdown (weak units stand out), a problem list
+    linking to each review, every problem shown with the student's
+    answers marked right/wrong plus the full solution, and a "show only
+    problems I missed" filter.
+  - Exclude problem types whose interaction itself gives feedback
+    (interactive games); tell the student they were left out.
+
+
+---------------------------------------------------------------------
+PART 4. GENERATOR QUALITY RULES (LEARNED FROM REAL BUGS)
+---------------------------------------------------------------------
+
+A generator is only as good as its worst instance. Every generator must
+satisfy all of these. Write them into the code, then test them (Part 6).
+
+  1. EXACTLY ONE CORRECT ANSWER, OR A CHECKER THAT ACCEPTS ALL OF THEM.
+     Reject instances with ties that would make the key ambiguous
+     (e.g. regenerate a weighted graph until every shortest-path parent
+     is unique; use distinct MST weights; only ask "finalize order" when
+     all distances differ). State tie-break rules in the problem text.
+
+  2. BALANCED YES/NO AND TRUE/FALSE ANSWERS (about 50/50).
+     Random instances are naturally lopsided: random circuits are almost
+     always satisfiable, random small digraphs are rarely strongly
+     connected, random subset-sum targets usually have a solution. If a
+     student can guess "Yes" and be right 90% of the time, the drill is
+     broken. The fix pattern:
+         want = R.chance(0.5)
+         repeat up to K times: generate; if (answer == want) stop
+     Also balance which multiple-choice position holds the answer
+     (shuffle options).
+
+  3. NO DEGENERATE INSTANCES.
+     The instance must exercise the skill. Examples of bugs found:
+       - a circuit over inputs a, b, c that only used b (and asked for
+         the output "with a=F, b=F, c=T"); fix: every declared variable
+         must appear.
+       - gates with identical inputs (b OR b), double negation.
+       - graphs that are trivially a path, mazes solvable in 1 move.
+     Write an explicit validity check (e.g. circOK) and regenerate.
+
+  4. HAND-SOLVABLE IN EXAM TIME.
+     Keep sizes at exam scale: 4-8 vertices, 5-item knapsack, 3-5
+     hospitals, n = 4-6 boards. Bigger is not harder in a useful way;
+     it is just slower.
+
+  5. DISTINCT OPTIONS; DISTRACTORS NEVER EQUAL THE ANSWER.
+     Watch for distractors that are mathematically equal to the answer
+     in some cases (e.g. Theta(n^(log_b a)) equals the answer when
+     leaves dominate). Filter them per instance.
+
+  6. THE SOLUTION TEXT MUST AGREE WITH THE KEY IN EVERY CASE.
+     Generate explanation text from the same computed values as the
+     key, never hard-code a sentence that is only true sometimes.
+
+  7. TERMINATE AND STAY FAST.
+     Every rejection loop has a cap and a safe fallback. Each generator
+     should take well under 30 ms.
+
+  8. VARIETY.
+     The same prompt should almost never repeat. Fixed banks should be
+     large enough (15+ items) to avoid memorizing positions.
+
+
+---------------------------------------------------------------------
+PART 5. ENGINE AND CODE CONVENTIONS
+---------------------------------------------------------------------
+
+Problem object returned by every generator:
+  { prompt: html, parts: [part, ...], solution: html, mount?(el) }
+
+Part types:
+  mc      { q, options: [html], answer: index, inline?, explain? }
+  multi   { q, options: [html], answer: [indices] }
+  fields  { q, fields: [{ label, answer, check(str)->bool, w }], format? }
+  custom  { q, mount(el, report) -> { reveal, key, enter } }   // games
+
+Unit registration:
+  defUnit({ id, num, exam, title, sub, learn: html,
+            explore: [{ title, desc, mount(el) }],
+            practice: [{ id, title, gen() }] })
+
+Shared helpers worth building first:
+  - random: int, pick, shuffle, sample, chance, perm, distinct
+  - checkers: int, num, intOrNone, seq, set, word, fn
+  - part builders: mcPart(q, correct, distractors), mcFixed, YN, TF
+  - a domain library (for CS332: random planar graphs with no edge
+    crossings, an SVG renderer with edge/vertex classes and curved
+    antiparallel edges, and the algorithms themselves with step logs)
+  The algorithm implementations double as answer keys AND as the source
+  of stepper animations: write each algorithm once, have it record its
+  steps, and reuse it in Learn, Explore and Practice.
+
+Build: source files are concatenated into one HTML file by a tiny build
+script. Edit sources, never the built file.
+
+UI standards:
+  - Color tokens in CSS variables; light and dark themes; theme toggle.
+  - Works at phone width (375 px) with no horizontal page scroll; wide
+    tables and diagrams scroll inside their own box; side panels wrap
+    below on narrow screens.
+  - localStorage only for per-browser conveniences (stats, last tab,
+    settings), always wrapped in try/catch; the tool must work without.
+  - Hash routes (#unit/tab) so a tab can be bookmarked and the last tab
+    is remembered.
+  - Keyboard shortcuts documented under the practice area.
+
+
+---------------------------------------------------------------------
+PART 6. VERIFICATION (DO NOT SKIP)
+---------------------------------------------------------------------
+
+1. Syntax check every source file (e.g. node --check).
+
+2. Headless self-test: load all sources in Node with a stub window /
+   document, run every generator 300+ times, and assert:
+     - mc answer index is in range; no duplicate options
+     - multi answer indices are valid
+     - every field's checker accepts its own displayed answer
+     - no generator throws; flag any slower than 30 ms
+
+3. Audit script (statistics, not just correctness):
+     - yes/no and true/false answer balance per generator (flag outside
+       25%-75%)
+     - domain-specific degeneracy checks (all variables used, etc.)
+     - prompt variety (distinct instances out of N)
+
+4. Spot-check the math: for at least one tricky algorithm, compare the
+   generator's key against brute force on thousands of instances (the
+   reference checked its median-of-two-arrays logic on 20,000 cases).
+
+5. Browser check:
+     - visit every unit's three tabs; zero console errors
+     - click through every Explore widget (step, run all, reset, new)
+     - work at least one problem of each kind of part
+     - run a short timed exam to completion AND let one time out
+     - repeat key pages at 375 px width; confirm no horizontal scroll
+
+6. Report honestly to the user: what was verified, what was not, and
+   every convention or judgment call you made.
+
+
+---------------------------------------------------------------------
+PART 7. ANTI-PATTERNS (DO NOT DO THESE)
+---------------------------------------------------------------------
+
+  - Long textbook prose in Learn. If it doesn't help answer an exam
+    question faster, cut it.
+  - Animations without narration. Every step needs its "what and why"
+    sentence.
+  - A fixed list of 10 problems. Students memorize answers, not methods.
+  - Checking against a single key when many answers are valid.
+  - Feedback that only says "wrong". Show the right answer and the work.
+  - Random instances that are trivial, ambiguous or lopsided.
+  - Terminology that differs from the course's.
+  - Showing feedback during the timed exam.
+  - Silent judgment calls. If you chose a convention, say so on screen.
+
+
+---------------------------------------------------------------------
+PART 8. ACCEPTANCE CHECKLIST (EVERY UNIT MUST PASS)
+---------------------------------------------------------------------
+
+  [ ] Learn starts with "What gets asked", drawn from real exams/HW
+      (or, with no materials, from the confirmed reconstructed formats)
+  [ ] Learn gives a fast recipe for each skill and names the traps
+  [ ] Learn uses the course's exact terminology and templates (or
+      standard field terminology, stated on screen, if none was given)
+  [ ] Explore has 2-4 widgets; each step is narrated with what and why
+  [ ] Explore shows at least one comparison or multiple representations
+  [ ] Practice covers every exam question format for the unit
+  [ ] Every computational skill has a randomized generator
+  [ ] Multi-part problems are ordered decide -> find -> explain
+  [ ] Solutions show the work, generated from the same data as the key
+  [ ] Distractors come from real misconceptions; none equal the answer
+  [ ] Yes/no answers balanced; instances non-degenerate and unambiguous
+  [ ] Sizes are solvable by hand in exam time
+  [ ] Input checking accepts all valid answers and formats
+  [ ] Self-test and audit pass; browser shows no errors; phone width OK
+  [ ] Unit is included in the timed exam (or excluded with a reason)
+
+
+---------------------------------------------------------------------
+PART 9. EXAMPLE: HOW ONE CS332 TOPIC WAS BUILT (DFS)
+---------------------------------------------------------------------
+
+  Materials showed: "give pre/post", "classify edges", "must/might/cannot
+  exist from a pre/post table", "select valid topological orders",
+  "list SCCs", reductions to topological sort.
+
+  LEARN: "What gets asked" box; DFSAll pseudocode with the clock; the
+  parenthesis property; a table of edge type vs. interval picture; the
+  must/might/cannot recipe in a green box; reverse postorder = topo
+  order; SCCs and the metagraph is a DAG.
+
+  EXPLORE: (1) DFS stepper: yellow = on stack, green = finished, edges
+  classified as they are examined with a sentence per step, final
+  interval (parenthesis) diagram. (2) SCC visualizer with components
+  colored and metagraph edges greyed, listing source and sink SCCs.
+
+  PRACTICE (7 types): compute pre/post; classify edges; must/might/
+  cannot (at least one "must" edge per instance); topological
+  orders select/write/count (any valid order accepted); list SCCs
+  (groups in any order); cycle-or-DAG (balanced 50/50); a facts bank.
+  Tie-break rule (alphabetical) stated in every prompt.
+
+=====================================================================
+END OF TEMPLATE
+=====================================================================
