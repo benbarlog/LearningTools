@@ -23,6 +23,38 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const unesc = s => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const meta = (html, re) => { const m = html.match(re); return m ? unesc(m[1].trim()) : ''; };
 
+// Every published tool gets an "All learning tools" link back to the landing page. It is added here,
+// not in the tools' sources, so a tool opened from disk has no dead link and new tools need no change.
+// It goes at the top of the tool's #nav sidebar (re-added if the tool redraws the sidebar);
+// a tool without #nav gets a bar at the top of the page instead.
+const HOME_LINK = `
+<style>
+.lt-home{display:flex;align-items:center;gap:6px;width:max-content;padding:4px 8px 8px;color:var(--muted,#5d646d);font:600 .85rem/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-decoration:none}
+.lt-home:hover,.lt-home:focus-visible{color:var(--accent,#3451c7)}
+.lt-home.lt-bar{width:auto;padding:8px 14px;border-bottom:1px solid var(--border,#dad9d2);background:var(--panel,#fff)}
+</style>
+<script>
+(function () {
+  var href = location.protocol === 'file:' ? '../index.html' : '../';
+  function link() {
+    var a = document.createElement('a');
+    a.className = 'lt-home'; a.href = href;
+    a.innerHTML = '<span aria-hidden="true">\\u2190</span> All learning tools';
+    return a;
+  }
+  var nav = document.getElementById('nav');
+  if (!nav) { var bar = link(); bar.classList.add('lt-bar'); document.body.insertBefore(bar, document.body.firstChild); return; }
+  function ensure() { if (!nav.querySelector('.lt-home')) nav.insertBefore(link(), nav.firstChild); }
+  ensure();
+  new MutationObserver(ensure).observe(nav, { childList: true });
+})();
+</script>
+`;
+const withHomeLink = html => {
+  const i = html.toLowerCase().lastIndexOf('</body>');
+  return i < 0 ? html + HOME_LINK : html.slice(0, i) + HOME_LINK + html.slice(i);
+};
+
 const build = process.argv.includes('--build');
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
@@ -47,7 +79,7 @@ for (const dir of findToolDirs(root)) {
     src: rel,
   });
   fs.mkdirSync(path.join(out, slug));
-  fs.writeFileSync(path.join(out, slug, 'index.html'), html);
+  fs.writeFileSync(path.join(out, slug, 'index.html'), withHomeLink(html));
 }
 tools.sort((a, b) => a.title.localeCompare(b.title));
 

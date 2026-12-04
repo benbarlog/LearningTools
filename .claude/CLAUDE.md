@@ -32,6 +32,9 @@ the single `*.html` file it produces from the landing page, served at
   file next to it (not `index.html`), and use a unique file name.
 - Put a `<title>` and a `<meta name="description" content="...">` in its
   `shell.html`; the landing card uses both.
+- Don't add a link back to the landing page yourself: the site build injects
+  an "All learning tools" link at the top of the tool's `#nav` sidebar (or a
+  top bar if there is no `#nav`) into the published copy only.
 - Everything committed is public: keep course handouts, exam copies and
   personal details out of the repo.
 
